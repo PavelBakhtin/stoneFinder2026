@@ -8,16 +8,18 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     Promise.all([
       self.clients.claim(),
-      caches.keys().then((keys) =>
-        Promise.all(
-          keys
-            .filter(
-              (key) =>
-                key.startsWith("stonefinder-pwa-") && key !== CACHE_VERSION,
-            )
-            .map((key) => caches.delete(key)),
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter(
+                (key) =>
+                  key.startsWith("stonefinder-pwa-") && key !== CACHE_VERSION,
+              )
+              .map((key) => caches.delete(key)),
+          ),
         ),
-      ),
     ]),
   );
 });
@@ -56,29 +58,46 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const targetUrl = new URL(
-    event.notification.data?.url || "/",
-    self.location.origin,
-  ).href;
+  let targetUrl = self.location.origin + "/";
+
+  try {
+    const url = new URL(event.notification.data?.url || "/", targetUrl);
+
+    if (url.origin === self.location.origin) {
+      targetUrl = url.href;
+    }
+  } catch {
+    // Fallback to homepage.
+  }
 
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(
-      async (clientList) => {
-        for (const client of clientList) {
-          if ("focus" in client) {
-            if ("navigate" in client) {
-              await client.navigate(targetUrl);
-            }
-            return client.focus();
-          }
-        }
+    (async () => {
+      const clients = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
 
-        if (self.clients.openWindow) {
-          return self.clients.openWindow(targetUrl);
-        }
+      const candidates = clients
+        .filter((client) => new URL(client.url).origin === self.location.origin)
+        .sort(
+          (a, b) => Number(b.url === targetUrl) - Number(a.url === targetUrl),
+        );
 
-        return undefined;
-      },
-    ),
+      for (const client of candidates) {
+        try {
+          const focused = await client.focus();
+
+          if (focused.url === targetUrl) return;
+
+          const navigated = await focused.navigate(targetUrl);
+
+          if (navigated) return;
+        } catch (error) {
+          console.warn("Notification navigation failed", error);
+        }
+      }
+
+      await self.clients.openWindow(targetUrl);
+    })(),
   );
 });

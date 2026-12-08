@@ -174,9 +174,7 @@ export default async function ConversationPage({ params }: Props) {
 
         <div className="p-4 sm:p-5">
           <ConversationComposer conversationId={conversation.id} />
-          <p className="mt-2 text-xs text-gray-400">
-            Нові повідомлення з’являються автоматично приблизно раз на 12 секунд.
-          </p>
+          
         </div>
       </section>
     </main>
