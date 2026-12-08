@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { MessageInboxSync } from "@/components/messages/MessageInboxSync";
 import { createClient } from "@/lib/supabase/server";
 
 type ConversationRow = {
@@ -52,12 +53,13 @@ export default async function MessagesPage() {
         "id, listing_id, listing_owner_user_id, participant_user_id, listing_title, updated_at, messages(body, sender_user_id)",
       )
       .order("updated_at", { ascending: false })
+      .order("id", { ascending: false })
       .order("created_at", { ascending: false, referencedTable: "messages" })
       .order("id", { ascending: false, referencedTable: "messages" })
       .limit(1, { referencedTable: "messages" }),
     supabase
       .from("messages")
-      .select("conversation_id")
+      .select("conversation_id", { count: "exact" })
       .eq("recipient_user_id", user.id)
       .is("read_at", null),
   ]);
@@ -104,6 +106,14 @@ export default async function MessagesPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
+      <MessageInboxSync
+        userId={user.id}
+        unreadCount={unreadResult.count ?? 0}
+        inboxSnapshot={{
+          latestId: conversations[0]?.id ?? null,
+          updatedAt: conversations[0]?.updated_at ?? null,
+        }}
+      />
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">Повідомлення</h1>

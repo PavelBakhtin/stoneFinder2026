@@ -84,6 +84,7 @@ export default async function ConversationPage({ params }: Props) {
       .select("id, sender_user_id, body, created_at, read_at")
       .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(50),
   ]);
 
@@ -100,6 +101,7 @@ export default async function ConversationPage({ params }: Props) {
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
       <ConversationAutoRefresh
         conversationId={conversation.id}
+        lastMessageId={lastMessage?.id}
         unreadId={messages.findLast((message) => message.sender_user_id !== user.id && !message.read_at)?.id}
       />
 
