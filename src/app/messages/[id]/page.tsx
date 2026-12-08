@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { ConversationAutoRefresh } from "@/components/messages/ConversationAutoRefresh";
+import { ConversationScroll } from "@/components/messages/ConversationScroll";
 import { ConversationComposer } from "@/components/messages/ConversationComposer";
 import { createClient } from "@/lib/supabase/server";
 
@@ -93,6 +94,8 @@ export default async function ConversationPage({ params }: Props) {
   const profile = profileResult.data as PublicProfile | null;
   const messages = ((messagesResult.data ?? []) as MessageRow[]).reverse();
 
+  const lastMessage = messages.at(-1);
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
       <ConversationAutoRefresh
@@ -174,8 +177,12 @@ export default async function ConversationPage({ params }: Props) {
 
         <div className="p-4 sm:p-5">
           <ConversationComposer conversationId={conversation.id} />
-          
         </div>
+        <ConversationScroll
+          conversationId={conversation.id}
+          lastMessageId={lastMessage?.id}
+          lastMessageIsMine={lastMessage?.sender_user_id === user.id}
+        />
       </section>
     </main>
   );
