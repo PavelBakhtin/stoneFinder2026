@@ -80,6 +80,7 @@ export async function notifyMessageRecipient({
       return;
     }
 
+    console.info("Message push: subscriptions", subscriptions?.length ?? 0);
     await Promise.all(
       ((subscriptions ?? []) as PushSubscriptionRow[]).map(
         async (subscription) => {
@@ -91,14 +92,17 @@ export async function notifyMessageRecipient({
               // Keep only one current notification per conversation.
               tag: `stonefinder-message-${conversation.id}`,
             });
+            console.info("Message push: accepted");
           } catch (caughtError) {
             const pushError = caughtError as PushSendError;
 
             if (pushError.statusCode === 404 || pushError.statusCode === 410) {
+              console.warn("Message push: expired subscription", pushError.statusCode);
               await admin
                 .from("push_subscriptions")
                 .delete()
-                .eq("endpoint", subscription.endpoint);
+                .eq("endpoint", subscription.endpoint)
+                .eq("user_id", recipientUserId);
               return;
             }
 

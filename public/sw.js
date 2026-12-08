@@ -47,6 +47,7 @@ self.addEventListener("push", (event) => {
 
   if (payload.tag) {
     options.tag = payload.tag;
+    options.renotify = true;
   }
 
   event.waitUntil(self.registration.showNotification(title, options));

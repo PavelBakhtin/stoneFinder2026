@@ -10,6 +10,7 @@ type ConversationRow = {
   participant_user_id: string;
   listing_title: string;
   updated_at: string;
+  messages: { body: string; sender_user_id: string }[];
 };
 
 type PublicProfile = {
@@ -48,9 +49,12 @@ export default async function MessagesPage() {
     supabase
       .from("conversations")
       .select(
-        "id, listing_id, listing_owner_user_id, participant_user_id, listing_title, updated_at",
+        "id, listing_id, listing_owner_user_id, participant_user_id, listing_title, updated_at, messages(body, sender_user_id)",
       )
-      .order("updated_at", { ascending: false }),
+      .order("updated_at", { ascending: false })
+      .order("created_at", { ascending: false, referencedTable: "messages" })
+      .order("id", { ascending: false, referencedTable: "messages" })
+      .limit(1, { referencedTable: "messages" }),
     supabase
       .from("messages")
       .select("conversation_id")
@@ -137,6 +141,7 @@ export default async function MessagesPage() {
                 ? conversation.participant_user_id
                 : conversation.listing_owner_user_id;
             const unreadCount = unreadCounts.get(conversation.id) ?? 0;
+            const latest = conversation.messages?.[0];
 
             return (
               <Link
@@ -165,6 +170,11 @@ export default async function MessagesPage() {
                     >
                       {conversation.listing_title}
                     </p>
+                    {latest && (
+                      <p className={`mt-1 truncate text-sm ${unreadCount > 0 ? "font-semibold text-gray-900" : "text-gray-500"}`}>
+                        {latest.sender_user_id === user.id ? "Ви: " : ""}{latest.body}
+                      </p>
+                    )}
                     {!conversation.listing_id && (
                       <p className="mt-1 text-xs text-gray-400">
                         Оголошення більше недоступне

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MessageInboxSync } from "@/components/messages/MessageInboxSync";
 
 import {
   HeaderMobileNav,
@@ -54,6 +55,7 @@ export async function Header() {
 
       <HeaderMobileNav isAuthenticated={isAuthenticated} />
       <PushSubscriptionSync isAuthenticated={isAuthenticated} />
+      {user && <MessageInboxSync userId={user.id} unreadCount={unreadMessagesCount} />}
     </header>
   );
 }

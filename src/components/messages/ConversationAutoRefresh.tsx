@@ -35,7 +35,7 @@ export function ConversationAutoRefresh({ conversationId, unreadId }: {
     const onVisible = () => void refresh(true);
     void refresh(false);
     document.addEventListener("visibilitychange", onVisible);
-    const interval = window.setInterval(onVisible, 12_000);
+    const interval = window.setInterval(onVisible, 5_000);
     return () => {
       active = false;
       window.clearInterval(interval);
