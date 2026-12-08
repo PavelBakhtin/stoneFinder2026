@@ -85,7 +85,7 @@ function SectionTitle({
 }
 
 
-function SubmitButton({ buttonText }: { buttonText: string }) {
+function SubmitButton({ buttonText, uploading }: { buttonText: string; uploading: boolean }) {
   const { pending } = useFormStatus();
 
   const pendingText =
@@ -94,13 +94,13 @@ function SubmitButton({ buttonText }: { buttonText: string }) {
   return (
     <button
       type="submit"
-      disabled={pending}
-      aria-disabled={pending}
+      disabled={pending || uploading}
+      aria-disabled={pending || uploading}
       className="flex w-full items-center justify-center gap-2 rounded-lg bg-black py-3 font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-500"
     >
-      {pending && <LoadingSpinner className="h-4 w-4" />}
+      {(pending || uploading) && <LoadingSpinner className="h-4 w-4" />}
 
-      <span>{pending ? pendingText : buttonText}</span>
+      <span>{uploading ? "Завантажуємо фото…" : pending ? pendingText : buttonText}</span>
     </button>
   );
 }
@@ -130,6 +130,7 @@ export function ListingForm({
 
   const [imageUrls, setImageUrls] = useState<string[]>(initialImages);
 
+  const [uploading, setUploading] = useState(false);
   const isOffer = listingType === ListingType.OFFER;
 
   const thicknessValue =
@@ -140,13 +141,16 @@ export function ListingForm({
   const initialPhone = listing?.phone ?? defaultPhone;
 
   return (
-    <form action={action} className="space-y-8">
+    <form action={action} className="space-y-8" onSubmit={(event) => {
+      if (uploading) event.preventDefault();
+    }}>
       <section className="space-y-4">
         <SectionTitle required>Тип оголошення</SectionTitle>
 
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            disabled={uploading}
             onClick={() => setListingType(ListingType.OFFER)}
             aria-pressed={isOffer}
             className={`rounded-xl border p-3 font-medium transition ${
@@ -160,6 +164,7 @@ export function ListingForm({
 
           <button
             type="button"
+            disabled={uploading}
             onClick={() => setListingType(ListingType.WANTED)}
             aria-pressed={!isOffer}
             className={`rounded-xl border p-3 font-medium transition ${
@@ -307,10 +312,7 @@ export function ListingForm({
               pattern="[0-9]*"
               placeholder="Ціна або порожньо"
               defaultValue={listing?.price ?? ""}
-              onInput={(event) => {
-                event.currentTarget.value =
-                  event.currentTarget.value.replace(/\D/g, "");
-              }}
+              title="Введіть ціну цілим числом"
               className="min-w-0 rounded-lg border bg-white p-3"
             />
 
@@ -357,7 +359,9 @@ export function ListingForm({
           <SectionTitle>Фото</SectionTitle>
 
           <PhotoUploader
-            initialImages={initialImages}
+            imageUrls={imageUrls}
+            isUploading={uploading}
+            onUploadingChange={setUploading}
             maxImages={3}
             onChange={setImageUrls}
           />
@@ -389,7 +393,7 @@ export function ListingForm({
         />
       </section>
 
-      <SubmitButton buttonText={buttonText} />
+      <SubmitButton buttonText={buttonText} uploading={uploading} />
     </form>
   );
 }

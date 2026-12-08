@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 
@@ -54,13 +54,31 @@ function isLikelyMobileDevice() {
   );
 }
 
+function getDevice() {
+  if (!isLikelyMobileDevice() || isStandaloneMode() || wasRecentlyDismissed()) return "hidden";
+  return isIosDevice() ? "ios" : "mobile";
+}
+
+function subscribeDevice(update: () => void) {
+  const queries = ["(max-width: 1024px)", "(display-mode: standalone)"]
+    .map((query) => window.matchMedia(query));
+  queries.forEach((query) => query.addEventListener("change", update));
+  window.addEventListener("storage", update);
+  return () => {
+    queries.forEach((query) => query.removeEventListener("change", update));
+    window.removeEventListener("storage", update);
+  };
+}
+
 export function PwaClient() {
   const pathname = usePathname();
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHelp, setShowIosHelp] = useState(false);
-  const [isIos, setIsIos] = useState(false);
-  const [canShowPrompt, setCanShowPrompt] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const device = useSyncExternalStore(subscribeDevice, getDevice, () => "hidden");
+  const isIos = device === "ios";
+  const canShowPrompt = !dismissed && device !== "hidden";
 
   const isAuthPage =
     pathname === "/login" ||
@@ -74,13 +92,6 @@ export function PwaClient() {
       });
     }
 
-    const standalone = isStandaloneMode();
-    const ios = isIosDevice();
-    const mobile = isLikelyMobileDevice();
-
-    setIsIos(ios);
-    setCanShowPrompt(mobile && !standalone && !wasRecentlyDismissed());
-
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as BeforeInstallPromptEvent);
@@ -88,7 +99,7 @@ export function PwaClient() {
 
     const handleAppInstalled = () => {
       setInstallPrompt(null);
-      setCanShowPrompt(false);
+      setDismissed(true);
       setShowIosHelp(false);
     };
 
@@ -118,7 +129,7 @@ export function PwaClient() {
       const choice = await installPrompt.userChoice;
 
       if (choice.outcome === "accepted") {
-        setCanShowPrompt(false);
+        setDismissed(true);
       }
 
       setInstallPrompt(null);
@@ -137,7 +148,7 @@ export function PwaClient() {
       // Ignore storage errors; the prompt can simply return next time.
     }
 
-    setCanShowPrompt(false);
+    setDismissed(true);
   }
 
   return (

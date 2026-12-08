@@ -104,7 +104,7 @@ export async function notifyMessageRecipient({
 
             console.error(
               "Не вдалося відправити push про нове повідомлення",
-              pushError,
+              pushError.statusCode ?? "send failed",
             );
           }
         },

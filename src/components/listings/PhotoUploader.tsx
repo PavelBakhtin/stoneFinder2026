@@ -2,28 +2,34 @@
 
 import Image from "next/image";
 import { ChangeEvent, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { uploadListingImages } from "@/lib/uploadListingImages";
 
 type Props = {
-  initialImages?: string[];
+  imageUrls: string[];
+  isUploading: boolean;
+  onUploadingChange: (value: boolean) => void;
   maxImages?: number;
   onChange: (urls: string[]) => void;
 };
 
 export function PhotoUploader({
-  initialImages = [],
+  imageUrls,
+  isUploading,
+  onUploadingChange,
   maxImages = 3,
   onChange,
 }: Props) {
-  const [imageUrls, setImageUrls] = useState(initialImages);
-  const [isUploading, setIsUploading] = useState(false);
+  const { pending } = useFormStatus();
   const [error, setError] = useState("");
 
   async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
 
-    if (files.length === 0) {
+    event.target.value = "";
+
+    if (pending || isUploading || files.length === 0) {
       return;
     }
 
@@ -33,7 +39,7 @@ export function PhotoUploader({
     }
 
     setError("");
-    setIsUploading(true);
+    onUploadingChange(true);
 
     try {
       const currentCount = imageUrls.length;
@@ -46,21 +52,17 @@ export function PhotoUploader({
 
       const updatedUrls = [...imageUrls, ...uploadedUrls];
 
-      setImageUrls(updatedUrls);
       onChange(updatedUrls);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Помилка завантаження");
     } finally {
-      setIsUploading(false);
-
-      event.target.value = "";
+      onUploadingChange(false);
     }
   }
 
   function removeImage(index: number) {
     const updated = imageUrls.filter((_, i) => i !== index);
 
-    setImageUrls(updated);
     onChange(updated);
   }
   const inputRef = useRef<HTMLInputElement>(null);
@@ -73,14 +75,14 @@ export function PhotoUploader({
           accept="image/*"
           multiple
           hidden
-          disabled={isUploading}
+          disabled={isUploading || pending}
           onChange={handleFiles}
         />
 
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={isUploading}
+          disabled={isUploading || pending}
           className="w-full rounded-xl border-2 border-dashed border-gray-300 p-6 text-center transition hover:border-black hover:bg-gray-50 disabled:opacity-50"
         >
           <span className="flex items-center justify-center gap-2">
@@ -120,6 +122,7 @@ export function PhotoUploader({
 
               <button
                 type="button"
+                disabled={isUploading || pending}
                 onClick={() => removeImage(index)}
                 className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-1 text-xs shadow"
               >

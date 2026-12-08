@@ -9,13 +9,7 @@ type Props = {
   next?: string;
 };
 
-function safeNextPath(value?: string) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/";
-  }
-
-  return value;
-}
+import { safeNextPath } from "@/lib/safeNextPath";
 
 export function GoogleLoginButton({ next = "/" }: Props) {
   const [pending, setPending] = useState(false);

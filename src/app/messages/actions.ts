@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 
 import { notifyMessageRecipient } from "@/lib/messages/pushNotifications";
@@ -70,10 +71,7 @@ export async function startConversationAction(
     };
   }
 
-  await notifyMessageRecipient({
-    conversationId,
-    senderUserId: user.id,
-  });
+  after(() => notifyMessageRecipient({ conversationId, senderUserId: user.id }));
 
   revalidatePath("/messages");
   revalidatePath("/", "layout");
@@ -120,10 +118,7 @@ export async function sendMessageAction(
     };
   }
 
-  await notifyMessageRecipient({
-    conversationId,
-    senderUserId: user.id,
-  });
+  after(() => notifyMessageRecipient({ conversationId, senderUserId: user.id }));
 
   revalidatePath("/messages");
   revalidatePath(`/messages/${conversationId}`);

@@ -109,11 +109,6 @@ export function PushNotificationsCard() {
           setStatusChecked(true);
         }
 
-        // If the same installed app/browser was previously used by another
-        // account, this securely reassigns the endpoint to the current user.
-        if (subscription && Notification.permission === "granted") {
-          await saveSubscription(subscription);
-        }
       } catch (caughtError) {
         console.error("Не вдалося перевірити push-підписку", caughtError);
 

@@ -6,13 +6,14 @@ import { ListingForm } from "@/components/listings/ListingForm";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = {
+  searchParams: Promise<{ save?: string }>;
   params: Promise<{
     id: string;
   }>;
 };
 
-export default async function EditListingPage({ params }: Props) {
-  const { id } = await params;
+export default async function EditListingPage({ params, searchParams }: Props) {
+  const [{ id }, { save }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
 
   const {
@@ -66,8 +67,21 @@ export default async function EditListingPage({ params }: Props) {
 
       <h1 className="mb-6 text-3xl font-bold">Редагувати оголошення</h1>
 
+      {save === "conflict" && (
+        <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">
+          Оголошення вже змінили в іншій вкладці або на іншому пристрої.
+          Перевір актуальні дані нижче й повтори свої зміни.
+        </p>
+      )}
+      {save === "failed" && (
+        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm">
+          Не вдалося зберегти зміни. Перевір оголошення та спробуй ще раз.
+        </p>
+      )}
+
       <ListingForm
-        action={updateListing.bind(null, id)}
+        key={listing.edit_version}
+        action={updateListing.bind(null, id, listing.edit_version)}
         listing={listing}
         showImageInput
         initialImages={initialImages}

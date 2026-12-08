@@ -1,3 +1,4 @@
+import { isSupportedPushEndpoint } from "./endpoint";
 import webpush from "web-push";
 
 type PushPayload = {
@@ -34,6 +35,10 @@ export async function sendPushNotification(
   },
   payload: PushPayload,
 ) {
+  if (!isSupportedPushEndpoint(subscription.endpoint)) {
+    throw new Error("Непідтримуваний сервіс push-сповіщень");
+  }
+
   configureWebPush();
 
   return webpush.sendNotification(

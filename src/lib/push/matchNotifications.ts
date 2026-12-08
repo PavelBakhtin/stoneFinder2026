@@ -218,7 +218,7 @@ export async function notifyMatchedListingOwners({
 
               console.error(
                 "Не вдалося відправити push про новий збіг",
-                pushError,
+                pushError.statusCode ?? "send failed",
               );
             }
           }),

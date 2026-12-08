@@ -22,6 +22,7 @@ type ConversationRow = {
 type MessageRow = {
   id: string;
   sender_user_id: string;
+  read_at: string | null;
   body: string;
   created_at: string;
 };
@@ -73,22 +74,13 @@ export default async function ConversationPage({ params }: Props) {
       ? conversation.participant_user_id
       : conversation.listing_owner_user_id;
 
-  const { error: markReadError } = await supabase.rpc(
-    "mark_conversation_read",
-    { p_conversation_id: conversation.id },
-  );
-
-  if (markReadError) {
-    console.error("Не вдалося позначити повідомлення прочитаними", markReadError);
-  }
-
   const [profileResult, messagesResult] = await Promise.all([
     supabase
       .rpc("get_public_profile_by_id", { profile_id: otherUserId })
       .maybeSingle(),
     supabase
       .from("messages")
-      .select("id, sender_user_id, body, created_at")
+      .select("id, sender_user_id, body, created_at, read_at")
       .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: false })
       .limit(50),
@@ -103,7 +95,10 @@ export default async function ConversationPage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
-      <ConversationAutoRefresh />
+      <ConversationAutoRefresh
+        conversationId={conversation.id}
+        unreadId={messages.findLast((message) => message.sender_user_id !== user.id && !message.read_at)?.id}
+      />
 
       <Link
         href="/messages"

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isSupportedPushEndpoint } from "@/lib/push/endpoint";
 import { createClient } from "@/lib/supabase/server";
 
 type SubscriptionBody = {
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     typeof body.keys?.p256dh === "string" ? body.keys.p256dh : "";
   const auth = typeof body.keys?.auth === "string" ? body.keys.auth : "";
 
-  if (!endpoint || !p256dh || !auth) {
+  if (!isSupportedPushEndpoint(endpoint) || !p256dh || !auth) {
     return NextResponse.json(
       { error: "Некоректна push-підписка" },
       { status: 400 },
@@ -64,15 +65,19 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Не вказано endpoint" }, { status: 400 });
   }
 
-  const { error } = await supabase
+  const { data: removedSubscriptions, error } = await supabase
     .from("push_subscriptions")
     .delete()
     .eq("user_id", user.id)
-    .eq("endpoint", endpoint);
+    .eq("endpoint", endpoint)
+    .select("id");
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    removed: Boolean(removedSubscriptions?.length),
+  });
 }

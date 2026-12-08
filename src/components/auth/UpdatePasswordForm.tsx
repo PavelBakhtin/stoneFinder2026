@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { signOut } from "@/lib/supabase/signOut";
 import { createClient } from "@/lib/supabase/client";
 
 type Props = {
@@ -28,6 +29,7 @@ export function UpdatePasswordForm({
   const [error, setError] = useState(
     recoveryError ? "Посилання недійсне або застаріло." : "",
   );
+  const exchange = useRef<{ code: string; result: Promise<string | null> } | null>(null);
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
@@ -39,34 +41,33 @@ export function UpdatePasswordForm({
       return;
     }
 
-    if (!recoveryCode) {
-      setError("Посилання недійсне або застаріло.");
-      return;
-    }
+    if (!recoveryCode) return;
 
     let cancelled = false;
 
     async function prepareRecoverySession() {
-      const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          isSingleton: false,
-          auth: {
-            detectSessionInUrl: false,
-          },
-        },
-      );
-
-      const { error: exchangeError } =
-        await supabase.auth.exchangeCodeForSession(recoveryCode!);
+      if (!recoveryCode) return;
+      if (exchange.current?.code !== recoveryCode) {
+        const supabase = createBrowserClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          { isSingleton: false, auth: { detectSessionInUrl: false } },
+        );
+        exchange.current = {
+          code: recoveryCode,
+          result: supabase.auth.exchangeCodeForSession(recoveryCode)
+            .then(({ error }) => error?.message ?? null)
+            .catch(() => "Failed to exchange recovery code"),
+        };
+      }
+      const exchangeError = await exchange.current.result;
 
       if (cancelled) {
         return;
       }
 
       if (exchangeError) {
-        setError(formatRecoveryError(exchangeError.message));
+        setError(formatRecoveryError(exchangeError));
         return;
       }
 
@@ -135,7 +136,7 @@ export function UpdatePasswordForm({
       }
 
       if (recovery) {
-        await supabase.auth.signOut();
+        await signOut();
 
         window.location.href = `/login?message=${encodeURIComponent(
           "Пароль змінено. Увійдіть з новим паролем.",
@@ -149,12 +150,16 @@ export function UpdatePasswordForm({
       setRepeatPassword("");
       setSuccess(true);
       router.refresh();
+    } catch {
+      setError("Не вдалося завершити дію. Перевір з’єднання та спробуй увійти ще раз.");
     } finally {
       setPending(false);
     }
   }
 
-  if (recovery && !recoveryReady && !error) {
+  const linkError = error || (!recoveryCode ? "Посилання недійсне або застаріло." : "");
+
+  if (recovery && !recoveryReady && !linkError) {
     return (
       <div className="mt-6 rounded-xl border bg-gray-50 p-4 text-sm text-gray-600">
         Перевіряємо посилання…
@@ -162,11 +167,11 @@ export function UpdatePasswordForm({
     );
   }
 
-  if (recovery && !recoveryReady && error) {
+  if (recovery && !recoveryReady && linkError) {
     return (
       <div className="mt-6 space-y-4">
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
+          {linkError}
         </p>
 
         <a

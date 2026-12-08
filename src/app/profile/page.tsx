@@ -3,18 +3,8 @@ import { redirect } from "next/navigation";
 
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { PushNotificationsCard } from "@/components/pwa/PushNotificationsCard";
-import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { createClient } from "@/lib/supabase/server";
-
-async function logout() {
-  "use server";
-
-  const supabase = await createClient();
-
-  await supabase.auth.signOut();
-
-  redirect("/");
-}
 
 export default async function ProfilePage() {
   const supabase = await createClient();
@@ -85,13 +75,7 @@ export default async function ProfilePage() {
             </Link>
           )}
 
-          <form action={logout} className="w-full sm:w-auto">
-            <PendingSubmitButton
-              label="Вийти з облікового запису"
-              pendingLabel="Виходимо…"
-              className="w-full rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium transition hover:bg-gray-50 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
-            />
-          </form>
+          <LogoutButton />
         </div>
       </section>
     </main>

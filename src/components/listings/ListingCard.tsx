@@ -120,7 +120,7 @@ export function ListingCard({
 
           <div className="mt-auto pt-2">
             <p className="text-2xl font-semibold">
-              {listing.price
+              {listing.price != null
                 ? `${listing.price.toLocaleString()} ${
                     listing.priceCurrency === "USD"
                       ? "$"

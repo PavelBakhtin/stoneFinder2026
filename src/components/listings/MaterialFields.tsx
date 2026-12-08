@@ -113,11 +113,11 @@ export function MaterialFields({
                 }, 120);
               }}
               className="w-full rounded-lg border border-gray-300 bg-white p-3"
+              role={hasManufacturerSuggestions ? "combobox" : undefined}
+              aria-expanded={hasManufacturerSuggestions ? isManufacturerOpen && filteredManufacturers.length > 0 : undefined}
+              aria-controls={hasManufacturerSuggestions && isManufacturerOpen && filteredManufacturers.length > 0 ? "manufacturer-options" : undefined}
               aria-autocomplete={
                 hasManufacturerSuggestions ? "list" : undefined
-              }
-              aria-expanded={
-                hasManufacturerSuggestions ? isManufacturerOpen : undefined
               }
             />
 
@@ -131,6 +131,7 @@ export function MaterialFields({
               isManufacturerOpen &&
               filteredManufacturers.length > 0 && (
                 <div
+                  id="manufacturer-options"
                   role="listbox"
                   className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg"
                 >

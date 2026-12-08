@@ -23,17 +23,21 @@ function getOptionalNumber(formData: FormData, field: string) {
   return Number.isFinite(parsedValue) ? parsedValue : null;
 }
 
-function getStoragePath(publicUrl: string) {
-  const marker = "/storage/v1/object/public/listing-images/";
-  const markerIndex = publicUrl.indexOf(marker);
+function getOwnedStoragePath(value: string, userId: string) {
+  try {
+    const url = new URL(value);
+    const project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+    const bucket = "/storage/v1/object/public/listing-images/";
+    if (url.origin !== project.origin || !url.pathname.startsWith(bucket)) return null;
 
-  if (markerIndex === -1) {
+    const path = decodeURIComponent(url.pathname.slice(bucket.length));
+    const parts = path.split("/");
+    if (parts.length !== 3 || parts[0] !== "listings" || parts[1] !== userId ||
+        !parts[2] || parts[2] === "." || parts[2] === ".." || parts[2].includes("\\")) return null;
+    return path;
+  } catch {
     return null;
   }
-
-  return decodeURIComponent(
-    publicUrl.slice(markerIndex + marker.length),
-  );
 }
 
 export async function deleteListing(id: string) {
@@ -64,7 +68,7 @@ export async function deleteListing(id: string) {
   redirect("/");
 }
 
-export async function updateListing(id: string, formData: FormData) {
+export async function updateListing(id: string, version: number, formData: FormData) {
   const supabase = await createClient();
 
   const {
@@ -73,27 +77,6 @@ export async function updateListing(id: string, formData: FormData) {
 
   if (!user) {
     redirect(`/login?next=/listing/${id}/edit`);
-  }
-
-  const { data: existingListing, error: existingListingError } =
-    await supabase
-      .from("listings")
-      .select(
-        `
-          id,
-          user_id,
-          image_url,
-          listing_images (
-            image_url
-          )
-        `,
-      )
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .single();
-
-  if (existingListingError || !existingListing) {
-    throw new Error("Оголошення не знайдено або немає доступу");
   }
 
   const listingType = String(formData.get("listing_type"));
@@ -114,19 +97,11 @@ export async function updateListing(id: string, formData: FormData) {
     throw new Error("Максимум 3 фотографії");
   }
 
-  const oldImageUrls =
-    existingListing.listing_images &&
-    existingListing.listing_images.length > 0
-      ? existingListing.listing_images.map(
-          (image: { image_url: string }) => image.image_url,
-        )
-      : existingListing.image_url
-        ? [existingListing.image_url]
-        : [];
-
-  const { error: updateError } = await supabase
-    .from("listings")
-    .update({
+  const { data, error } = await supabase.rpc("update_listing_with_images", {
+    p_listing_id: id,
+    p_expected_version: version,
+    p_image_urls: imageUrls,
+    p_fields: {
       listing_type: listingType,
       material_type: String(formData.get("material_type")),
       manufacturer: getOptionalString(formData, "manufacturer"),
@@ -141,49 +116,28 @@ export async function updateListing(id: string, formData: FormData) {
       city: String(formData.get("city")),
       phone: String(formData.get("phone")).trim(),
       description: getOptionalString(formData, "description"),
-      image_url: imageUrls[0] ?? null,
-    })
-    .eq("id", id)
-    .eq("user_id", user.id);
+    },
+  });
 
-  if (updateError) {
-    throw new Error(updateError.message);
+  if (error) {
+    if (error.code === "P0002") redirect("/my-listings");
+    const reason = error.code === "SF001" ? "conflict" : "failed";
+    if (reason === "failed") console.error("Не вдалося оновити оголошення", error.code);
+    redirect(`/listing/${id}/edit?save=${reason}`);
   }
 
-  const { error: deleteImagesError } = await supabase
-    .from("listing_images")
-    .delete()
-    .eq("listing_id", id);
-
-  if (deleteImagesError) {
-    throw new Error(deleteImagesError.message);
-  }
-
-  if (imageUrls.length > 0) {
-    const { error: insertImagesError } = await supabase
-      .from("listing_images")
-      .insert(
-        imageUrls.map((imageUrl, position) => ({
-          listing_id: id,
-          image_url: imageUrl,
-          position,
-        })),
-      );
-
-    if (insertImagesError) {
-      throw new Error(insertImagesError.message);
-    }
-  }
-
-  // Best effort: physically remove files that the user removed from the listing.
-  // If Storage DELETE policy is not configured, the listing still saves correctly.
-  const removedPaths = oldImageUrls
-    .filter((oldUrl: string) => !imageUrls.includes(oldUrl))
-    .map(getStoragePath)
-    .filter((path): path is string => Boolean(path));
+  // Storage is external to the database transaction. Clean up only after commit.
+  const removedPaths = ((data ?? []) as string[])
+    .map((url) => getOwnedStoragePath(url, user.id))
+    .filter((path): path is string => path !== null);
 
   if (removedPaths.length > 0) {
-    await supabase.storage.from("listing-images").remove(removedPaths);
+    try {
+      const { error: cleanupError } = await supabase.storage.from("listing-images").remove(removedPaths);
+      if (cleanupError) console.warn("Не вдалося прибрати старі файли фото", id);
+    } catch {
+      console.warn("Storage недоступний для очищення старих фото", id);
+    }
   }
 
   revalidatePath("/");

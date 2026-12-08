@@ -39,7 +39,7 @@ export async function POST() {
     try {
       await sendPushNotification(subscription, {
         title: "StoneFinder",
-        body: "Тестове сповіщення працює. Наступним кроком підключимо збіги.",
+        body: "Тестове сповіщення StoneFinder доставлено.",
         url: "/matches",
       });
       delivered += 1;
@@ -55,7 +55,7 @@ export async function POST() {
         continue;
       }
 
-      console.error("Не вдалося відправити тестовий push", pushError);
+      console.error("Не вдалося відправити тестовий push", pushError.statusCode ?? "send failed");
     }
   }
 

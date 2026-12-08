@@ -5,11 +5,14 @@ import { GoogleLoginButton } from "@/components/auth/GoogleLoginButton";
 import { LoginActionButtons } from "@/components/auth/LoginActionButtons";
 import { createClient } from "@/lib/supabase/server";
 
+import { safeNextPath } from "@/lib/safeNextPath";
+
 async function login(formData: FormData) {
   "use server";
 
   const supabase = await createClient();
 
+  const next = safeNextPath(formData.get("next"));
   const email = String(formData.get("email"));
   const password = String(formData.get("password"));
 
@@ -19,10 +22,8 @@ async function login(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+    redirect(`/login?${new URLSearchParams({ error: error.message, next })}`);
   }
-
-  const next = String(formData.get("next") || "/");
 
   redirect(next);
 }
@@ -32,20 +33,23 @@ async function signUp(formData: FormData) {
 
   const supabase = await createClient();
 
+  const next = safeNextPath(formData.get("next"));
   const email = String(formData.get("email"));
   const password = String(formData.get("password"));
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
   });
 
   if (error) {
-    redirect(`/login?error=${encodeURIComponent(error.message)}`);
+    redirect(`/login?${new URLSearchParams({ error: error.message, next })}`);
   }
 
+  if (data.session) redirect(next);
+
   redirect(
-    `/login?message=${encodeURIComponent("Перевірте email для підтвердження")}`,
+    `/login?next=${encodeURIComponent(next)}&message=${encodeURIComponent("Перевірте email для підтвердження")}`,
   );
 }
 
@@ -59,6 +63,7 @@ type Props = {
 
 export default async function LoginPage({ searchParams }: Props) {
   const params = await searchParams;
+  const next = safeNextPath(params?.next);
 
   return (
     <main className="mx-auto max-w-md p-6">
@@ -76,7 +81,7 @@ export default async function LoginPage({ searchParams }: Props) {
         </p>
       )}
 
-      <GoogleLoginButton next={params?.next || "/"} />
+      <GoogleLoginButton next={next} />
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-gray-200" />
@@ -96,7 +101,7 @@ export default async function LoginPage({ searchParams }: Props) {
           className="w-full rounded-lg border p-3"
         />
 
-        <input type="hidden" name="next" value={params?.next || "/"} />
+        <input type="hidden" name="next" value={next} />
 
         <div>
           <input
